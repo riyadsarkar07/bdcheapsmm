@@ -6,11 +6,11 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { cn, formatCurrency, formatUsd } from "@/lib/utils";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Search,
   Clock,
-  ArrowRight,
+  ArrowRight, Check,
   Heart,
   HeartOff,
   Hash,
@@ -85,6 +85,7 @@ function yesNo(value: unknown): string {
 }
 
 export function ServicesBrowser() {
+  const reduced = useReducedMotion();
   const t = useCustomerText();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -116,8 +117,8 @@ export function ServicesBrowser() {
   const [comparison, setComparison] = React.useState<ServiceRow[]>([]);
   const comparisonRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
-    if (comparison.length === 2) comparisonRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [comparison.length]);
+    if (comparison.length === 2) comparisonRef.current?.scrollIntoView({ block: "center", behavior: reduced ? "instant" : "smooth" });
+  }, [comparison.length, reduced]);
   const filters = JSON.stringify([platform, category, kind, refillOnly, savedOnly, descending, debouncedSearch]);
   const previousFilters = React.useRef(filters);
   React.useEffect(() => {
@@ -221,10 +222,10 @@ export function ServicesBrowser() {
     if (prevCategory.current === category || isLoading) return;
     prevCategory.current = category;
     const raf = requestAnimationFrame(() => {
-      servicesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      servicesRef.current?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
     });
     return () => cancelAnimationFrame(raf);
-  }, [category, isLoading]);
+  }, [category, isLoading, reduced]);
 
   // The selection always comes from the loaded list (which now includes the
   // provider embed), so derive it instead of issuing a second DB query.
@@ -269,7 +270,7 @@ export function ServicesBrowser() {
       return;
     }
     setSelectedId(service.id);
-    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" }));
   }
 
   const focus = searchParams.get("focus");
@@ -356,10 +357,10 @@ export function ServicesBrowser() {
         {platform !== "all" ? (
           <motion.div
             key={platform}
-            initial={{ opacity: 0, height: 0 }}
+            initial={reduced ? false : { opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
+            transition={{ duration: reduced ? 0 : 0.22, ease: "easeOut" }}
             className="overflow-hidden"
           >
             <div className="glass-card mb-6 rounded-xl p-4">
@@ -507,12 +508,12 @@ export function ServicesBrowser() {
               <motion.div
                 id={"service-" + service.id}
                 key={service.id}
-                initial={{ opacity: 0, y: 10 }}
+                initial={reduced ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, delay: Math.min(index * 0.01, 0.3) }}
                 className={cn(
                   "glass-card group flex flex-col p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-elevated sm:p-5",
-                  isSelected && "ring-2 ring-primary/50"
+                  isSelected && "border-primary ring-2 ring-primary/50"
                 )}
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
@@ -563,11 +564,12 @@ export function ServicesBrowser() {
                   <button className="text-xs underline" onClick={async()=>{try{await navigator.clipboard.writeText(location.origin+"/services/"+service.id);toast.success(t("Copied"));}catch{toast.error(t("Could not copy link"));}}}>{t("Share")}</button>
                   <Button
                     size="sm"
+                    aria-pressed={isSelected}
                     variant={isSelected ? "gradient" : "outline"}
                     onClick={() => selectService(service)}
                   >
                     {t(isSelected ? "Selected" : "Order")}
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    {isSelected ? <Check className="size-4" /> : <ArrowRight className="size-4" />}
                   </Button>
                 </div>
               </motion.div>

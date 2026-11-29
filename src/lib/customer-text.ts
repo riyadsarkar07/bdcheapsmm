@@ -1,4 +1,10 @@
 const bangla: Record<string, string> = {
+  "Provider confirmation not received": "প্রোভাইডারের নিশ্চিতকরণ পাওয়া যায়নি",
+  "Refill declined by provider": "প্রোভাইডার রিফিল অনুরোধ প্রত্যাখ্যান করেছে",
+  "Refill accepted by provider": "প্রোভাইডার রিফিল অনুরোধ গ্রহণ করেছে",
+  "Requested · awaiting provider confirmation": "অনুরোধ করা হয়েছে · প্রোভাইডারের নিশ্চিতকরণের অপেক্ষায়",
+  "Sent for admin review": "অ্যাডমিনের রিভিউয়ের জন্য পাঠানো হয়েছে",
+  "Submitting your order…": "অর্ডার পাঠানো হচ্ছে…",
   "Could not load transactions.": "লেনদেন লোড করা যায়নি।",
   "Could not load orders.": "অর্ডার লোড করা যায়নি।",
   "Refill period ends within 24 hours": "২৪ ঘণ্টার মধ্যে রিফিলের মেয়াদ শেষ হবে",

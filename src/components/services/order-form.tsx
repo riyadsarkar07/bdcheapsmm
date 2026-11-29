@@ -1,5 +1,6 @@
 "use client";
 
+import { ChangeHighlight } from "@/components/dashboard/change-highlight";
 import {CheckoutTools,SpendingLimits} from "./checkout-tools";
 import {persist,preference} from "@/lib/customer-workspace";
 import { createPortal } from "react-dom";
@@ -12,7 +13,7 @@ import { z } from "zod";
 import { toast } from "sonner";
 import { motion, useReducedMotion } from "framer-motion";
 import {
-  Loader2,
+  CheckCircle2, Loader2,
   ShoppingCart,
   Tag,
   Zap,
@@ -239,7 +240,7 @@ export function OrderForm({userId,serviceType,
         expectedUsd: usd,
       });
       if (result.success && result.data) {
-        toast.success(t("Order recorded")+" #"+result.data.orderNumber);
+        toast.success(t("Order recorded")+" #"+result.data.orderNumber, { icon: <CheckCircle2 className="size-4 text-success" /> });
         setQuote(null);
         clearTimeout(writer.current);await persist(userId,"draft:"+serviceId,null).catch(()=>{});form.reset({link:"",quantity:suggested,coupon:""});
         sessionStorage.removeItem(storageKey);sessionStorage.removeItem(storageKey+":attempt");
@@ -402,18 +403,18 @@ export function OrderForm({userId,serviceType,
             {averageTime && <div className="flex justify-between gap-3"><span className="text-muted-foreground">{t("Est. delivery")}</span><span>{averageTime}</span></div>}
             <p className="text-xs">{t("Before rounding")} · {formatUsd(pricePerUnit*quantity/1000,6)}</p>
             <p className="text-xs">{formatUsd(usd)} · {formatCurrency(walletCharge(usd,"BDT"),"BDT")}</p>
-            <div className="mt-2.5 flex items-center justify-between border-t pt-2.5">
+            <ChangeHighlight value={String(total)} className="mt-2.5 flex items-center justify-between border-t pt-2.5">
               <span className="font-medium"><CustomerText value="Wallet charge" /></span>
               <span className="text-xl font-bold text-primary tabular-nums">
                 {Number.isFinite(total) ? formatCurrency(total, currency) : "Unavailable"}
               </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between text-xs">
+            </ChangeHighlight>
+            <ChangeHighlight value={String(balanceAfter)} className="mt-2 flex items-center justify-between text-xs">
               <span className="text-muted-foreground"><CustomerText value="Balance after order" /></span>
               <span className={insufficient ? "font-semibold text-destructive" : "font-semibold text-success"}>
                 {Number.isFinite(balanceAfter) ? formatCurrency(balanceAfter, currency) : "Unavailable"}
               </span>
-            </div>
+            </ChangeHighlight>
           </div>
 
           {!chargeable && !needsQuote && (
@@ -514,8 +515,8 @@ export function OrderForm({userId,serviceType,
 
       {formVisible && !confirmValues && !conflicts && createPortal(
         <div style={keyboardInset>80 ? {bottom:keyboardInset}:undefined} className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-[45] flex items-center justify-between gap-3 border-t bg-background px-4 py-2 shadow-sm lg:hidden">
-          <div className="shrink-0"><p className="text-xs text-muted-foreground">{t("Total charge")}</p>
-            <p className="font-semibold tabular-nums">{Number.isFinite(total) ? formatCurrency(total, currency) : t("Unavailable")}</p></div>
+          <ChangeHighlight value={String(total)} className="shrink-0"><p className="text-xs text-muted-foreground">{t("Total charge")}</p>
+            <p className="font-semibold tabular-nums">{Number.isFinite(total) ? formatCurrency(total, currency) : t("Unavailable")}</p></ChangeHighlight>
           <Button className="min-w-0 whitespace-normal text-center" variant="gradient" type="submit" form={formId} disabled={reviewDisabled}>{reviewLabel}</Button>
         </div>, document.body)}
       {/* Duplicate URL warning */}
@@ -618,11 +619,12 @@ export function OrderForm({userId,serviceType,
             </Button>
             <Button
               variant="gradient"
+              aria-busy={loading}
               disabled={loading || !confirmValues}
               onClick={() => confirmValues && placeOrder(confirmValues)}
             >
-              {loading ? <Loader2 className="animate-spin" /> : <Zap />}
-              <CustomerText value="Confirm & Place Order" /> · {formatCurrency(total,currency)}
+              {loading ? <Loader2 className="motion-safe:animate-spin" /> : <Zap />}
+              {loading ? t("Submitting your order…") : t("Confirm & Place Order") + " · " + formatCurrency(total,currency)}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -38,6 +38,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ChangeHighlight } from "@/components/dashboard/change-highlight";
 import { OrderStatusBadge } from "@/components/status-badges";
 import { CopyButton } from "@/components/copy-button";
 import {
@@ -66,6 +67,7 @@ function ProfitValue({ value }: { value: number | null }) {
 
 export function OrderDetailClient({
   order,
+  refillStage,
   refillLabel,
   refillDisabled,
   providerName,
@@ -74,6 +76,7 @@ export function OrderDetailClient({
   profit,
 }: {
   order: OrderWithRelations;
+  refillStage: string | null;
   refillLabel: string;
   refillDisabled: boolean;
   providerName: string | null;
@@ -136,7 +139,7 @@ export function OrderDetailClient({
             : name === "cancel"
               ? "Cancellation requested. Awaiting provider confirmation."
               : name === "refill"
-                ? "Refill requested"
+                ? t("Refill accepted by provider")
                 : "Order retried"
         );
         router.refresh();
@@ -155,7 +158,7 @@ export function OrderDetailClient({
   const expired=!!deadline && Date.parse(deadline)<Date.now();
   const reviewing=!!order.refill_claimed_at||["submitted","pending","processing","in progress","in_progress"].includes(String(order.provider_refill_status).toLowerCase())||!order.provider_refill_status&&snapshot && typeof snapshot==="object" && !Array.isArray(snapshot) && ["pending","processing","in progress"].includes(String(snapshot.refill_status).toLowerCase());
   const reason=!canRefill?"Refill opens after delivery":expired?"Refill window ended":reviewing?"A refill is under review":!order.provider_order_id?"Awaiting provider order ID":(order.refill_count??0)>=2?"Refill limit reached":refillDisabled?"No automatic refill":null;
-  const delivered = order.remain == null || order.quantity <= 0 ? null : Math.min(order.quantity, Math.max(0, order.quantity - order.remain));
+  const delivered = order.remain == null || order.quantity <= 0 || order.remain < 0 || order.remain > order.quantity ? null : Math.min(order.quantity, Math.max(0, order.quantity - order.remain));
   const progress = delivered == null ? null : Math.round(100 * delivered / order.quantity);
 
   const details = [
@@ -185,7 +188,7 @@ export function OrderDetailClient({
           <p className="mt-1 text-sm text-muted-foreground">{t("Last provider check")} · {checkedAt ? dhakaTime(checkedAt) : t("Not checked yet")}</p>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <OrderStatusBadge providerStatus={providerStatus || (order.provider_order_id ? "Awaiting provider status" : null)} status={orderState.status} />
+          <ChangeHighlight className="w-fit" value={providerStatus || orderState.status}><OrderStatusBadge providerStatus={providerStatus || (order.provider_order_id ? "Awaiting provider status" : null)} status={orderState.status} /></ChangeHighlight>
           {order.provider_order_id && <Button size="icon" variant="ghost" aria-label={t("Refresh Status")} title={t("Refresh Status")}
             disabled={action !== null} onClick={() => runAction("refresh", () => refreshOrderStatusAction(order.id))}>
             {action === "refresh" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
@@ -282,6 +285,9 @@ export function OrderDetailClient({
               variant="outline" className="w-full" disabled={action !== null} onClick={() => runAction("refill", () => refillOrderAction(order.id, isAdmin && refillDisabled))}>
               <RotateCcw />{t("Request refill")}
             </Button>}
+            {refillStage && <ChangeHighlight value={refillStage} className="w-fit">
+              <Badge variant="secondary">{t(refillStage)}</Badge>
+            </ChangeHighlight>}
             {reason&&<p className="text-xs">{t(reason)}</p>}
             {canRefill&&<p>{deadline?t("Refill deadline")+" · "+dhakaTime(deadline):t("Provider has not confirmed a refill deadline")}</p>}
             {order.status==="partial"&&<p>{t("Partially delivered. Check the remaining count and refund history.")}</p>}

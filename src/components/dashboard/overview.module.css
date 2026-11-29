@@ -18,9 +18,9 @@
   transition: transform 160ms ease-out, box-shadow 160ms ease-out;
 }
 .overview a:active { transform: scale(.985); }
-.changed { animation: highlight 650ms ease-out; }
+.changed { animation: highlight 240ms ease-out; }
 @keyframes highlight {
-  from { background-color: rgb(139 92 246 / .22); }
+  from { background-color: rgb(139 92 246 / .22); box-shadow: 0 0 0 2px rgb(139 92 246 / .4); }
   to { background-color: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {

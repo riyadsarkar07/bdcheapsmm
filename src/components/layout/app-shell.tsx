@@ -25,6 +25,13 @@ import { NotificationsButton } from "@/components/layout/notifications-button";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import type { Profile } from "@/lib/types/database";
 
+const tabs = [
+  { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+  { href: "/services", label: "Services", icon: Layers },
+  { href: "/orders", label: "Orders", icon: ShoppingCart },
+  { href: "/transactions", label: "Wallet", icon: Wallet },
+];
+
 export function AppShell({
   profile,
   siteName,
@@ -39,6 +46,8 @@ export function AppShell({
   const t = useCustomerText();
   const path = usePathname();
   const isAdmin = profile.role === "admin" && profile.status === "active";
+
+  const activeIndex = tabs.findIndex(({ href }) => path === href || path.startsWith(href + "/") || (href === "/transactions" && path === "/add-funds"));
 
   const groups = [
     {
@@ -91,17 +100,14 @@ export function AppShell({
       <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">{children}</div>
     </DashboardShell>
     <nav aria-label={t("Main navigation")} className="fixed inset-x-0 bottom-0 z-40 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
-      <div className="grid h-16 grid-cols-4">
-        {[
-          { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-          { href: "/services", label: "Services", icon: Layers },
-          { href: "/orders", label: "Orders", icon: ShoppingCart },
-          { href: "/transactions", label: "Wallet", icon: Wallet },
-        ].map(({href, label, icon: Icon}) => {
-          const active = path === href || path.startsWith(href + "/") || (href === "/transactions" && path === "/add-funds");
+      <div className="relative grid h-16 grid-cols-4">
+        {activeIndex >= 0 && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 flex w-1/4 justify-center pt-2 motion-safe:transition-transform motion-safe:duration-200" style={{ transform: `translateX(${activeIndex * 100}%)` }}>
+          <span className="h-7 w-12 rounded-full bg-[#f1ecff] dark:bg-violet-400/15" /></span>}
+        {tabs.map(({href, label, icon: Icon}, index) => {
+          const active = index === activeIndex;
           return <Link key={href} prefetch={false} href={href} aria-current={active ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-[#6d28d9] dark:text-violet-300" : "text-muted-foreground"}`}>
-            <span className={`grid h-7 w-12 place-items-center rounded-full ${active ? "bg-[#f1ecff] dark:bg-violet-400/15" : ""}`}><Icon className="h-5 w-5" /></span>{t(label)}
+            className={`relative flex flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-[#6d28d9] dark:text-violet-300" : "text-muted-foreground"}`}>
+            <span className="grid h-7 w-12 place-items-center"><Icon className="h-5 w-5" /></span>{t(label)}
           </Link>;
         })}
       </div>

@@ -1,3 +1,4 @@
+import { refillFeedback } from "@/lib/refill-feedback";
 import {setReminder} from "@/lib/actions/refill-reminder";
 import {refillBlock} from "@/lib/refill-eligibility";
 import {refillDeadline} from "@/lib/customer-order";
@@ -24,7 +25,7 @@ export default async function Refills({searchParams}:{searchParams:Promise<{page
     return <article className="flex flex-wrap justify-between gap-2 border-t py-2" key={o.id}><Link className="underline" href={"/orders/"+o.id}>#{o.number}</Link> {o.end?dhakaTime(o.end):<CustomerText value="Deadline unconfirmed"/>} {o.end&&(reminder?.sent_at?<CustomerText value="Reminder sent"/>:<form action={setReminder.bind(null,o.id,!reminder)}><button className="underline"><CustomerText value={reminder?"Cancel reminder":"Remind me before expiry"}/></button></form>)}</article>;
   })}{eligible.length>page*30&&<Link href={"?page="+(page+1)}><CustomerText value="More eligible orders"/></Link>}</section><h1 className="mb-4 text-2xl font-bold"><CustomerText value="My refill requests"/></h1>
     {error?<p><CustomerText value="Could not load requests."/></p>:!data?.length?<CustomerText value="No refill requests yet"/>:data.slice(0,30).map(r=><article key={r.id} className="glass-card mb-2 p-4">
-      <Link href={"/orders/"+r.order_id} className="text-primary underline">#{r.order_number}</Link><p><CustomerText value={r.event}/></p><small>{dhakaTime(r.created_at)}</small>
+      <Link href={"/orders/"+r.order_id} className="text-primary underline">#{r.order_number}</Link><p><CustomerText value={refillFeedback(r.event) ?? r.event}/></p><small>{dhakaTime(r.created_at)}</small>
       {r.ticket_id&&<Link className="ml-2 underline" href={"/support/"+r.ticket_id}><CustomerText value="View report"/></Link>}</article>)}
     {page>1&&<Link href={"?page="+(page-1)}><CustomerText value="Prev"/></Link>} {data&&data.length>30&&<Link href={"?page="+(page+1)}><CustomerText value="Next"/></Link>}</main>;
 }

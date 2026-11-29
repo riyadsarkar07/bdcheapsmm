@@ -1,3 +1,4 @@
+import { refillFeedback } from "@/lib/refill-feedback";
 import {DeliveryReceipt} from "@/components/orders/delivery-receipt";
 import {saveOrderNote} from "@/lib/actions/customer-tools";
 import { CustomerText } from "@/components/customer-language";
@@ -78,6 +79,11 @@ export default async function OrderDetailPage({
     ...(credits.data ?? []).map(e => ({ ...e, href:"", text: "Wallet credited " + formatCurrency(e.amount, e.currency) })),
   ].sort((a, b) => a.created_at.localeCompare(b.created_at));
 
+  const latestRefill = [
+    ...(events.data ?? []).filter(e => e.action === "order_refill").map(e => ({ at: e.created_at, label: refillFeedback(e.description) })),
+    ...(reports.data ?? []).map(r => ({ at: r.created_at, label: refillFeedback("Follower drop reported") })),
+  ].sort((a, b) => b.at.localeCompare(a.at))[0];
+
   const profit = isAdmin
     ? computeOrderProfit(order, order.services as { provider_price?: number | null } | null)
     : undefined;
@@ -90,6 +96,7 @@ export default async function OrderDetailPage({
         </Link>
       </Button>
       <OrderDetailClient
+        refillStage={latestRefill?.label ?? null}
         refillLabel={terms.label}
         refillDisabled={terms.disabled}
         order={order}

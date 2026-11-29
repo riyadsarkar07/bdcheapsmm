@@ -7,6 +7,7 @@ import * as React from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { EmptyState } from "@/components/empty-state";
+import { ChangeHighlight } from "@/components/dashboard/change-highlight";
 import { OrderStatusBadge } from "@/components/status-badges";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -200,7 +201,7 @@ export function OrdersList({
                       <td className="px-4 py-3 text-right tabular-nums">{order.quantity.toLocaleString()}</td>
                       <td className="px-4 py-3 text-right font-medium tabular-nums">{formatCurrency(order.price, order.currency)}</td>
                       <td className="px-4 py-3">
-                        <OrderStatusBadge providerStatus={order.provider_status || (order.provider_order_id ? "Awaiting provider status" : null)} status={order.status} />
+                        <ChangeHighlight className="w-fit" value={order.provider_status || order.status}><OrderStatusBadge providerStatus={order.provider_status || (order.provider_order_id ? "Awaiting provider status" : null)} status={order.status} /></ChangeHighlight>
                       </td>
                       <td className="px-4 py-3 text-right text-muted-foreground">
                         {dhakaTime(order.created_at)}
@@ -220,7 +221,7 @@ export function OrdersList({
                     className="block px-4 py-3 transition-colors hover:bg-muted/50"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2"><p className="min-w-0 flex-1 break-words font-semibold">{order.services?.name ?? t("Service")}</p>
-                      <OrderStatusBadge providerStatus={order.provider_status} status={order.status}/></div>
+                      <ChangeHighlight className="w-fit" value={order.provider_status || order.status}><OrderStatusBadge providerStatus={order.provider_status || (order.provider_order_id ? "Awaiting provider status" : null)} status={order.status}/></ChangeHighlight></div>
                     <p className="mt-2">{t("Quantity")} {order.quantity.toLocaleString()} · {formatCurrency(order.price,order.currency)}</p><small>{dhakaTime(order.created_at)}</small></Link>
                     <div className="space-y-1 px-4 pb-3 text-xs">{followup(order)}<div className="break-all">#{order.order_number} <CopyButton value={order.order_number}/></div>
                     {order.provider_order_id&&<div className="break-all">{t("Provider Order ID")} · {order.provider_order_id} <CopyButton value={order.provider_order_id}/></div>}
