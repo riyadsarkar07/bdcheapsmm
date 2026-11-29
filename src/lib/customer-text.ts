@@ -1,4 +1,11 @@
 const bangla: Record<string, string> = {
+  "Could not load transactions.": "লেনদেন লোড করা যায়নি।",
+  "Could not load orders.": "অর্ডার লোড করা যায়নি।",
+  "Refill period ends within 24 hours": "২৪ ঘণ্টার মধ্যে রিফিলের মেয়াদ শেষ হবে",
+  "Review your deposit details": "ডিপোজিটের তথ্য সংশোধন করুন",
+  "More dashboard details": "ড্যাশবোর্ডের আরও তথ্য",
+  "Recent transactions": "সাম্প্রতিক লেনদেন",
+  "Latest order": "সর্বশেষ অর্ডার",
   "Ask support about refill":"রিফিলের জন্য সাপোর্টে জিজ্ঞাসা করুন",
   "Lifetime refill listed · contact support for refill review":"আজীবন রিফিল লেখা আছে · যাচাইয়ের জন্য সাপোর্টে জানান",
   "Deadline unconfirmed": "মেয়াদ নিশ্চিত হয়নি",

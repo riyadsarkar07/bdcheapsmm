@@ -37,3 +37,19 @@ export function ProviderStatusText({ value }: { value: string }) {
   const translated = t(key);
   return translated === key ? value : value + " · " + translated;
 }
+
+export function CustomerNumber({ value, currency }: { value: number; currency?: string }) {
+  const { code } = useContext(Language);
+  const options: Intl.NumberFormatOptions = currency
+    ? { style: "currency", currency, currencyDisplay: "narrowSymbol" }
+    : {};
+  return new Intl.NumberFormat(code === "bn" ? "bn-BD" : "en-US", options).format(value);
+}
+
+export function CustomerDate({ value }: { value: string }) {
+  const { code } = useContext(Language);
+  return new Intl.DateTimeFormat(code === "bn" ? "bn-BD" : "en-GB", {
+    timeZone: "Asia/Dhaka", year: "numeric", month: "short", day: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true
+  }).format(new Date(value));
+}

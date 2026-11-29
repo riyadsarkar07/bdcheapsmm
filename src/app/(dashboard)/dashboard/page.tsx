@@ -1,8 +1,12 @@
-import { CustomerText } from "@/components/customer-language";
+import { CustomerDate, CustomerNumber, CustomerText } from "@/components/customer-language";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/guards";
-import { PageHeader } from "@/components/page-header";
+import { ChangeHighlight } from "@/components/dashboard/change-highlight";
+import styles from "@/components/dashboard/overview.module.css";
+import { CategoryIcon } from "@/components/category-icon";
+import { refillDeadline } from "@/lib/customer-order";
+import { refillBlock } from "@/lib/refill-eligibility";
 import { StatCard } from "@/components/stat-card";
 import { EmptyState } from "@/components/empty-state";
 import { OrderStatusBadge, TransactionTypeBadge } from "@/components/status-badges";
@@ -19,24 +23,15 @@ import {
   CheckCircle2,
   XCircle,
   ArrowRight,
-  ArrowDownToLine,
+  Plus, ArrowDownLeft, ArrowUpRight, ListOrdered, CircleAlert,
   Layers,
   TrendingUp,
-  Lightbulb,
-  Headphones,
   Megaphone,
 } from "lucide-react";
 import { formatUsd, formatCurrency, formatDateTime, truncate } from "@/lib/utils";
 import type { OrderStatus, TransactionType } from "@/lib/types/database";
 
 export const revalidate = 0;
-
-const quickActions = [
-  { href: "/services", label: "New Order", description: "Browse services", icon: Layers },
-  { href: "/add-funds", label: "Add Funds", description: "Top up wallet", icon: ArrowDownToLine },
-  { href: "/advisor", label: "Advisor", description: "Get a pick", icon: Lightbulb },
-  { href: "/support", label: "Support", description: "We can help", icon: Headphones },
-];
 
 /** Log a Supabase error server-side only (message + code, never row data). */
 function logQueryError(scope: string, error: { message: string; code?: string } | null) {
@@ -72,6 +67,7 @@ export default async function DashboardPage() {
     noticesRes,
     activeOrdersRes,
     favoritesRes,
+    correctionRes,
   ] = await Promise.all([
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.from("orders").select("id", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", startOfToday),
@@ -82,7 +78,7 @@ export default async function DashboardPage() {
     supabase.from("transactions").select("amount").eq("user_id", user.id).eq("type", "order_deduction"),
     supabase
       .from("orders")
-      .select("id, order_number, provider_order_id, provider_status:provider_response->>status, service_id, services(name), quantity, price, status, created_at, currency")
+      .select("id, order_number, provider_order_id, provider_status:provider_response->>status, checked_at:provider_response->>panel_checked_at, provider_response, provider_id, provider_refill_status, refill_claimed_at, refill_count, service_id, services(name,meta,description,categories(icon)), remain, quantity, price, status, created_at, currency")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(8),
@@ -97,7 +93,7 @@ export default async function DashboardPage() {
       .select("id, type, amount, description, created_at, currency")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(5),
+      .limit(3),
     supabase
       .from("notices")
       .select("id, title, body, category, published_at")
@@ -107,6 +103,7 @@ export default async function DashboardPage() {
     supabase.from("orders").select("id,order_number,status,provider_order_id,provider_status:provider_response->>status,checked_at:provider_response->>panel_checked_at,services(name)")
       .eq("user_id", user.id).in("status", ["pending","processing","in_progress"]).order("created_at", { ascending: false }).limit(8),
     supabase.from("favorites").select("services!inner(id,name,price)").eq("user_id", user.id).eq("services.is_active", true).order("created_at", {ascending:false}).limit(3),
+    supabase.from("payment_requests").select("id").eq("user_id", user.id).eq("status", "pending").not("correction_reason", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   // Surface failures server-side without breaking the whole page.
@@ -166,23 +163,74 @@ export default async function DashboardPage() {
     { label: "Cancelled", value: cancelledCount, tone: "bg-destructive" },
   ].filter((s) => s.value > 0);
 
+  const latest = recentOrders[0];
+  const progress = latest && latest.quantity > 0 && latest.remain != null && latest.remain >= 0 && latest.remain <= latest.quantity
+    ? Math.round(100 * (latest.quantity - latest.remain) / latest.quantity) : null;
+  const expiring = recentOrders.find(order => {
+    const end = refillDeadline(order.provider_response);
+    const left = end ? Date.parse(end) - now.getTime() : 0;
+    return left > 0 && left <= 86400000 && !refillBlock(order);
+  });
+  const correction = correctionRes.data;
+  logQueryError("depositCorrections", correctionRes.error);
+
   return (
-    <div className="animate-fade-in space-y-6">
-      <PageHeader
-        eyebrow="Overview"
-        title={`Welcome back, ${user.full_name?.split(" ")[0] ?? "User"}`}
-      />
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-gradient-to-r from-[var(--wallet-tint)] to-card p-5">
-        <div>
-          <p className="mb-1 flex items-center gap-2 text-sm text-muted-foreground"><Wallet className="h-4 w-4" /><CustomerText value="Wallet balance" /></p>
-          <p className="text-3xl font-bold tracking-tight">{formatCurrency(user.balance, user.currency)}</p>
-          <div className="mt-2 flex gap-4 text-sm text-primary">
-            <Link href="/add-funds"><CustomerText value="Add Funds" /></Link>
-            <Link href="/transactions"><CustomerText value="History" /></Link>
-          </div>
-        </div>
-        <Button asChild className="bg-[#6d28d9] text-white hover:bg-[#5b21b6]"><Link href="/services"><Layers /><CustomerText value="New Order" /></Link></Button>
+    <div className={`${styles.overview} mx-auto w-full min-w-0 max-w-5xl space-y-5`}>
+      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl"><CustomerText value="Dashboard" /></h1>
+      <section className={`${styles.wallet} rounded-3xl border border-primary/20 p-5 sm:p-8`}>
+        <h2 className="flex items-center gap-2 text-sm font-medium"><Wallet size={18} /><CustomerText value="Wallet balance" /></h2>
+        <ChangeHighlight key={user.id} value={String(user.balance)}>
+          <p className="my-3 break-words text-4xl font-bold tracking-tight tabular-nums sm:text-5xl"><CustomerNumber value={user.balance} currency={user.currency} /></p>
+        </ChangeHighlight>
+        <Button asChild size="sm" className="rounded-lg"><Link href="/add-funds"><Plus /><CustomerText value="Add Funds" /></Link></Button>
       </section>
+      <nav className="grid grid-cols-2 gap-3">
+        <Button asChild className="h-12 rounded-xl"><Link href="/services"><Plus /><CustomerText value="New Order" /></Link></Button>
+        <Button asChild variant="outline" className="h-12 rounded-xl border-primary text-primary"><Link href="/orders"><ListOrdered /><CustomerText value="My Orders" /></Link></Button>
+      </nav>
+      {(correction || expiring) && <Link href={correction ? `/add-funds?payment=${correction.id}#deposit-${correction.id}` : `/orders/${expiring!.id}`}
+        className="flex items-center gap-3 rounded-xl border border-amber-400/50 bg-amber-400/10 p-4 text-sm font-medium">
+        <CircleAlert className="shrink-0 text-amber-600" size={20} /><CustomerText value={correction ? "Review your deposit details" : "Refill period ends within 24 hours"} /><ArrowRight size={16} className="ml-auto shrink-0" />
+      </Link>}
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+        <Card className="min-w-0 rounded-2xl">
+          <CardHeader><CardTitle className="text-lg"><CustomerText value="Latest order" /></CardTitle></CardHeader>
+          <CardContent>
+            {latest ? <Link href={`/orders/${latest.id}`} className="block space-y-3">
+              <div className="flex items-start gap-3">
+                <span className="rounded-xl bg-primary/10 p-2.5 text-primary"><CategoryIcon icon={latest.services?.categories?.icon ?? null} className="size-5" /></span>
+                <div className="min-w-0"><p className="break-words font-semibold">{latest.services?.name ?? latest.order_number}</p>
+                  <p className="text-sm text-muted-foreground">#{latest.order_number} · <CustomerText value="Quantity" /> <CustomerNumber value={latest.quantity} /></p></div>
+              </div>
+              <ChangeHighlight value={latest.id + (latest.provider_status || latest.status)}>
+                <OrderStatusBadge status={latest.status} providerStatus={latest.provider_status || (latest.provider_order_id ? "Awaiting provider status" : null)} />
+              </ChangeHighlight>
+              {progress !== null && <div><div className="mb-1 flex justify-between text-sm"><CustomerText value="Delivery progress" /><span><CustomerNumber value={progress} />%</span></div>
+                <div className="h-2 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-primary" style={{ width: progress + "%" }} /></div><p className="mt-1 text-xs text-muted-foreground"><CustomerNumber value={latest.quantity - latest.remain!} /> / <CustomerNumber value={latest.quantity} /></p></div>}
+              <p className="border-t pt-3 text-xs text-muted-foreground"><CustomerText value="Last provider check" /> · {latest.checked_at ? <CustomerDate value={latest.checked_at} /> : <CustomerText value="Not checked yet" />}</p>
+            </Link> : <CustomerText value={recentOrdersRes.error ? "Could not load orders." : "No orders yet."} />}
+          </CardContent>
+        </Card>
+        <Card className="min-w-0 rounded-2xl">
+          <CardHeader className="flex-row items-center justify-between gap-2 space-y-0"><CardTitle className="text-lg"><CustomerText value="Recent transactions" /></CardTitle>
+            <Link className="text-sm text-primary" href="/transactions"><CustomerText value="View all" /></Link></CardHeader>
+          <CardContent>
+            {walletActivity.length ? <ChangeHighlight value={walletActivity.map(tx => tx.id).join(",")}><ul className="divide-y">
+              {walletActivity.map(tx => {
+                const credit = Number(tx.amount) >= 0;
+                const Icon = credit ? ArrowDownLeft : ArrowUpRight;
+                return <li key={tx.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <span className={credit ? "rounded-full bg-success/10 p-2 text-success" : "rounded-full bg-destructive/10 p-2 text-destructive"}><Icon size={18} /></span>
+                  <div className="min-w-0 flex-1"><TransactionTypeBadge type={tx.type as TransactionType} /><p className="mt-1 text-xs text-muted-foreground"><CustomerDate value={tx.created_at} /></p></div>
+                  <strong className={`text-sm tabular-nums ${credit ? "text-success" : "text-destructive"}`}>{credit ? "+" : "−"}<CustomerNumber value={Math.abs(Number(tx.amount))} currency={tx.currency} /></strong>
+                </li>;
+              })}
+            </ul></ChangeHighlight> : <CustomerText value={walletActivityRes.error ? "Could not load transactions." : "No wallet activity yet."} />}
+          </CardContent>
+        </Card>
+      </div>
+      <details className="space-y-5">
+        <summary className="cursor-pointer rounded-xl border bg-card p-4 text-sm font-semibold"><CustomerText value="More dashboard details" /></summary>
       {!!favoritesRes.data?.length && <section className="glass-card my-4 p-4">
         <h2 className="mb-2 font-semibold"><CustomerText value="Favorite services" /></h2>
         {favoritesRes.data.map(({ services: service }) => service && <div key={service.id} className="flex items-center justify-between gap-3 border-t py-3">
@@ -288,72 +336,6 @@ export default async function DashboardPage() {
                   </div>
                 );
               })
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick actions + wallet activity */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base"><CustomerText value="Quick actions" /></CardTitle>
-          </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {quickActions.map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className="group flex flex-col gap-2 rounded-xl border p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-elevated"
-              >
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-accent">
-                  <action.icon className="h-4 w-4" />
-                </span>
-                <span className="text-sm font-semibold leading-tight"><CustomerText value={action.label} /></span>
-                <span className="text-[11px] text-muted-foreground">{action.description}</span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-base"><CustomerText value="Wallet activity" /></CardTitle>
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/transactions"><CustomerText value="All" /></Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="p-0">
-            {walletActivity.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-                <CustomerText value="No wallet activity yet." />
-              </p>
-            ) : (
-              <ul className="divide-y">
-                {walletActivity.map((tx) => {
-                  const positive = Number(tx.amount) >= 0;
-                  return (
-                    <li key={tx.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <TransactionTypeBadge type={tx.type as TransactionType} />
-                        </div>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
-                          {tx.description ?? formatDateTime(tx.created_at, "MMM d, h:mm a")}
-                        </p>
-                      </div>
-                      <span
-                        className={`shrink-0 text-sm font-semibold tabular-nums ${
-                          positive ? "text-success" : "text-destructive"
-                        }`}
-                      >
-                        {positive ? "+" : "−"}
-                        {formatCurrency(Math.abs(Number(tx.amount)), tx.currency)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
             )}
           </CardContent>
         </Card>
@@ -494,6 +476,7 @@ export default async function DashboardPage() {
           </Card>
         )}
       </div>
+      </details>
     </div>
   );
 }

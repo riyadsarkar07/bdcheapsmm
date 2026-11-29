@@ -1,0 +1,30 @@
+.wallet {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(110deg, var(--wallet-tint), color-mix(in srgb, var(--wallet-tint) 65%, hsl(var(--card))));
+  background-color: var(--wallet-tint);
+}
+.wallet::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: 0;
+  background: repeating-radial-gradient(circle at 107% 135%, transparent 0 22px, rgb(139 92 246 / .14) 23px 24px, transparent 25px 34px);
+  mask-image: linear-gradient(to right, transparent 48%, black);
+}
+.overview a {
+  transition: transform 160ms ease-out, box-shadow 160ms ease-out;
+}
+.overview a:active { transform: scale(.985); }
+.changed { animation: highlight 650ms ease-out; }
+@keyframes highlight {
+  from { background-color: rgb(139 92 246 / .22); }
+  to { background-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overview a { transition: none; }
+  .overview a:active { transform: none; }
+  .changed { animation: none; }
+}
