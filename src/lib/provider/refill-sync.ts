@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { readListing } from "./refill-listing";
 import { providerApi } from "./smmfollow";
 import { providerRefillFlag } from "@/lib/refill-terms";
 
@@ -20,7 +21,12 @@ export async function refreshRefillCatalog(force = false) {
       if (flag !== null) flags[service.service_id] = flag;
     }
     if (!Object.keys(flags).length) throw new Error("Provider returned no refill flags.");
-    const saved = await db.rpc("sync_refill_flags", {p_provider: provider.id, p_flags: flags, p_checked_at: checkedAt});
+    const listing = new URL(provider.api_url).hostname === "my.smmfollowom.com"
+      ? await readListing().catch(() => null) : null;
+    const saved = await db.rpc("sync_refill_evidence", {
+      p_provider: provider.id, p_flags: flags, p_checked_at: checkedAt,
+      p_website: listing?.buttons ?? null,
+    });
     if (saved.error) throw new Error("Could not save provider refill flags.");
     return saved.data;
   }));

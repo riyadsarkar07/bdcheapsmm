@@ -1,4 +1,7 @@
 const bangla: Record<string, string> = {
+  "Website lists refill · ask support to request it": "প্রোভাইডারের ওয়েবসাইটে রিফিল আছে · অনুরোধ করতে সাপোর্টে জানান",
+  "API lists refill but website disagrees · ask support": "API-তে রিফিল আছে, ওয়েবসাইটে বন্ধ · সাপোর্টে যাচাই করুন",
+  "No current API refill confirmation · ask support": "API থেকে রিফিল নিশ্চিত হয়নি · সাপোর্টে জানান",
   "Provider confirmation not received": "প্রোভাইডারের নিশ্চিতকরণ পাওয়া যায়নি",
   "Refill declined by provider": "প্রোভাইডার রিফিল অনুরোধ প্রত্যাখ্যান করেছে",
   "Refill accepted by provider": "প্রোভাইডার রিফিল অনুরোধ গ্রহণ করেছে",

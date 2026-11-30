@@ -9,6 +9,13 @@ export function providerRefillFlag(value: unknown): boolean | null {
 export function refillTerms(meta: unknown, name = "", description = "") {
   const fields = meta && typeof meta === "object" ? meta as Record<string, unknown> : {};
   const flag = providerRefillFlag(fields.refill);
+  const website = providerRefillFlag(fields.website_refill);
+  if (fields.refill_api_missing === true || (website !== null && website !== flag)) {
+    const label = fields.refill_api_missing === true ? "No current API refill confirmation · ask support"
+      : website ? "Website lists refill · ask support to request it"
+      : "API lists refill but website disagrees · ask support";
+    return { disabled: true, short: "Ask support about refill", label };
+  }
   const text = name + " " + description;
   const codedDays = name.match(/(?:^|[|•])\s*R([1-9]\d{0,3})\s*(?=$|[|•])/i)?.[1];
   const days = text.match(/\b(\d+)\s*[- ]?days?\s+refill\b/i)?.[1]

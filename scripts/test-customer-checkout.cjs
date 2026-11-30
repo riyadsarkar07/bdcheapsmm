@@ -8,6 +8,12 @@ const {quantityForBdtBudget,computeOrderCharge,walletCharge}=require("../src/lib
 const {providerApi}=require("../src/lib/provider/smmfollow.ts");
 const {refillBlock}=require("../src/lib/refill-eligibility.ts");
 async function run(){
+ const {refillTerms}=require("../src/lib/refill-terms.ts");
+ for(const meta of [{refill:false,website_refill:true},{refill:true,website_refill:false},{refill:true,refill_api_missing:true}]){
+   assert.equal(refillTerms(meta).disabled,true);
+   assert.equal(refillTerms(meta).short,"Ask support about refill");
+ }
+ assert.equal(refillTerms({refill:true,website_refill:true}).disabled,false);
  const {publicRefillButtons}=require("../src/lib/provider/public-refill-catalog.ts");
  const row=(id,terms)=>'<tr><td data-filter-table-service-id="'+id+'"></td><td>'+terms+'</td></tr>';
  assert.deepEqual(publicRefillButtons(row(1,"Refill Button: Active")+row(2,"Refill Button: Not Active")+row(3,"No description")+row(4,"Refill Button: Inactive")+row(4,"Refill Button: Active")),{"1":true,"2":false});

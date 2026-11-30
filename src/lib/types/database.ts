@@ -958,6 +958,7 @@ export type Database = {
         Args: { p_percentage: number; p_rounding: string };
         Returns: number;
       };
+      sync_refill_evidence: { Args: { p_provider: string; p_flags: Json; p_checked_at: string; p_website: Json }; Returns: number };
       sync_refill_flags: { Args: { p_provider: string; p_flags: Json; p_checked_at: string }; Returns: number };
       sync_provider_services: {
         Args: { p_provider_id: string; p_items: unknown };

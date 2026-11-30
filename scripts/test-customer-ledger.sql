@@ -19,6 +19,9 @@ begin
  begin
   perform public.approve_payment(payment,staff,null);raise exception 'Expected approval to be blocked';
  exception when others then if sqlerrm<>'Customer correction pending' then raise;end if; end;
+ perform public.adjust_balance(customer,1,'Fixture credit',staff);
+ if not exists(select from public.transactions where user_id=customer and type='adjustment' and amount=1 and currency=denomination and balance_after=starting+1) then raise exception 'Adjustment currency or balance mismatch';end if;
+ perform public.adjust_balance(customer,-1,'Fixture reversal',staff);
  update public.payment_requests set correction_reason=null where id=payment;
  perform set_config('request.jwt.claim.sub',customer::text,true);
  if public.my_payment_reference('bKash',upper(payment::text)) is distinct from payment then raise exception 'Deposit lookup failed';end if;

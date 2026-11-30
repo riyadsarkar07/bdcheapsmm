@@ -198,7 +198,9 @@ export function ServicesBrowser() {
 
       if (platform !== "all" && !category) q = q.in("category_id", activeCategories.map(c => c.id));
       if (kind) q = q.eq("type", kind);
-      if (refillOnly) q = q.in("meta->>refill", ["true", "1", "yes", "Yes"]);
+      if (refillOnly) q = q.in("meta->>refill", ["true", "1", "yes", "Yes"])
+        .or("meta->>website_refill.is.null,meta->>website_refill.eq.true")
+        .or("meta->>refill_api_missing.is.null,meta->>refill_api_missing.eq.false");
       if (profile?.id) q = q.eq("favorites.user_id", profile.id);
       if(debouncedSearch)q=/^#?\d+$/.test(debouncedSearch.trim())?q.eq("provider_service_id",debouncedSearch.trim().replace(/^#/,"")):q.ilike("name",`%${debouncedSearch}%`);
       if(+units>0){q=q.lte("min_quantity",+units).gte("max_quantity",+units);if(+budget>0)q=q.gte("price",5/+units).lt("price",(Math.floor((+budget*100+1e-8)/126)+0.5)*10/+units);}
